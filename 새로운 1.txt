@@ -1,0 +1,68 @@
+public TDataResult AppendFromOrderData(
+    DataTable aOrderData,
+    string aCustCode,
+    IReadOnlyDictionary<string, string> aOrderSheets)
+{
+    if (aOrderData == null || aOrderData.Rows.Count == 0)
+        return new TDataResult { IsError = true, ResultValue = "등록할 발주 항목이 없습니다." };
+
+    if (string.IsNullOrWhiteSpace(aCustCode) || aOrderSheets == null || aOrderSheets.Count == 0)
+        return new TDataResult { IsError = true, ResultValue = "거래처 또는 발주서 매핑을 확인하세요." };
+
+    try
+    {
+        var items = new List<TModel_InspData>();
+        var testDate = DateTime.Now;
+
+        foreach (DataRow row in aOrderData.Rows)
+        {
+            var item = new TModel_InspData
+            {
+                OrderNo = Convert.ToString(row["OrderNo"]),
+                OrderSeq = Convert.ToInt32(row["OrderSeq"]),
+                CustCode = aCustCode,
+                TestDate = testDate
+            };
+
+            foreach (var mapping in aOrderSheets)
+            {
+                string value = Convert.ToString(row[mapping.Key]);
+
+                switch (mapping.Value)
+                {
+                    case TInspData._ITEM_NO:    item.ItemNo = value; break;
+                    case TInspData._PLANT:      item.Plant = value; break;
+                    case TInspData._SET_PRESS:  item.SetPress = value; break;
+                    case TInspData._BACK_PRESS: item.BackPress = value; break;
+                    case TInspData._CDS:        item.CDS = value; break;
+                    case TInspData._UNIT:       item.Unit = value; break;
+                    case TInspData._IN_LET:     item.Inlet = value; break;
+                    case TInspData._OUT_LET:    item.Outlet = value; break;
+                    case TInspData._FLUID:      item.Fluid = value; break;
+                    case TInspData._CAPCT:      item.Capct = value; break;
+                    case TInspData._BODY_MATL:  item.BodyMatl = value; break;
+                    case TInspData._DISC_MATL:  item.DiscMatl = value; break;
+                }
+            }
+
+            var validation = ValidateInsert(item);
+            if (!validation.IsValid)
+                return new TDataResult { IsError = true, ResultValue = validation.Message };
+
+            items.Add(item);
+        }
+
+        foreach (var item in items)
+            _repoInspData.Append(item);
+
+        return new TDataResult
+        {
+            IsError = false,
+            ResultValue = $"검사정보 {items.Count}건을 생성했습니다."
+        };
+    }
+    catch (Exception ex)
+    {
+        return new TDataResult { IsError = true, ResultValue = ex.Message };
+    }
+}
